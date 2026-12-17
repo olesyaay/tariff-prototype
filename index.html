@@ -1,0 +1,1527 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Редактировать тарифы — массовое редактирование (прототип)</title>
+<style>
+  /* ============================================================
+     Design tokens (Figma: color/text, color/action, border, ...)
+     ============================================================ */
+  :root{
+    --text:#0D0C24;          /* Text/mainTextColor */
+    --text-2:#717184;        /* Text/secondaryText  */
+    --muted:#9292A2;         /* Icon/iconDefaultColor, Text/mutedTextColor */
+    --border:#D7D9E0;        /* Border/secondaryBorderColor / inputBorder */
+    --border-light:#EDEFF3;  /* separators on light */
+    --disabled:#E0E2EB;      /* Controls/disabledColor */
+    --green:#2FC25D;         /* Controls/primaryDefaultColor */
+    --green-hover:#00B45D;   /* Controls/primaryHoverColor */
+    --green-active:#009E59;
+    --selected-bg:#EFFBF3;   /* Cell/cellBackgroundSelected */
+    --red:#F53C2D;           /* Controls/negativeDefaultColor */
+    --red-hover:#EE2111;
+    --page:#F0F1F5;          /* page background */
+    --card:#FFFFFF;
+
+    --radius-card:16px;
+    --radius-ctrl:10px;
+
+    --shadow-card:0 1px 2px rgba(13,12,36,.04), 0 6px 20px rgba(13,12,36,.045);
+    --shadow-card-hover:0 2px 4px rgba(13,12,36,.05), 0 14px 34px rgba(13,12,36,.12);
+
+    --font-head:'Citymobil Sans','Citymobil Sans VF',-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,Roboto,Arial,sans-serif;
+    --font-body:'Graphik LC',Graphik,-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,Roboto,Arial,sans-serif;
+  }
+
+  *{box-sizing:border-box;margin:0;padding:0;}
+  html,body{height:100%;}
+  body{
+    font-family:var(--font-body);
+    background:var(--page);
+    color:var(--text);
+    font-size:13px;
+    line-height:18px;
+    -webkit-font-smoothing:antialiased;
+    text-rendering:optimizeLegibility;
+  }
+  button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit;}
+  input{font-family:inherit;}
+
+  /* ============================================================
+     Layout
+     ============================================================ */
+  .frame{
+    display:flex;
+    gap:24px;
+    padding:24px;
+    height:100vh;
+    overflow:hidden;
+    align-items:stretch;
+  }
+  .main{
+    flex:1 1 auto;
+    min-width:0;
+    min-height:0;
+    display:flex;
+    flex-direction:column;
+    gap:16px;
+  }
+
+  /* ============================================================
+     Sidebar
+     ============================================================ */
+  .sidebar{
+    flex:0 0 224px;
+    width:224px;
+    display:flex;
+    flex-direction:column;
+    justify-content:space-between;
+    gap:8px;
+    height:100%;
+    overflow:auto;
+  }
+  .side-card{
+    background:var(--card);
+    border-radius:var(--radius-card);
+    box-shadow:var(--shadow-card);
+  }
+  .side-main{padding:24px 16px;}
+  .side-inner{width:192px;}
+
+  .logo{
+    height:24px;width:160px;
+    display:flex;align-items:center;
+    font-family:var(--font-head);
+    font-weight:700;
+    font-size:20px;
+    letter-spacing:.2px;
+    margin-bottom:32px;
+  }
+  .logo .lg-p{color:#6b4fbb;}
+  .logo .lg-g{color:var(--green);}
+
+  .nav{display:flex;flex-direction:column;gap:24px;}
+  .nav-item{
+    display:flex;align-items:center;gap:12px;
+    color:var(--text-2);
+    font-size:15px;line-height:20px;
+    cursor:pointer;
+    transition:color .12s;
+  }
+  .nav-item svg{width:24px;height:24px;flex:0 0 24px;stroke:#9292A2;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;}
+  .nav-item:hover{color:var(--text);}
+  .nav-item:hover svg{stroke:#717184;}
+  .nav-item.active{color:var(--green);}
+  .nav-item.active svg{stroke:var(--green);}
+
+  .side-collapse{padding:16px;display:flex;align-items:center;gap:12px;color:var(--text-2);font-size:15px;cursor:pointer;}
+  .side-collapse svg{width:24px;height:24px;stroke:#9292A2;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;}
+  .side-collapse:hover{color:var(--text);}
+
+  .side-user{padding:16px;display:flex;align-items:center;gap:12px;}
+  .side-user .u-name{flex:1 1 auto;color:var(--text-2);font-size:15px;line-height:20px;}
+  .side-user svg{width:24px;height:24px;stroke:#9292A2;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:0 0 24px;cursor:pointer;}
+
+  /* ============================================================
+     Header (icon + label)
+     ============================================================ */
+  .topbar{
+    height:72px;
+    background:var(--card);
+    border-radius:var(--radius-card);
+    box-shadow:none;
+    display:flex;align-items:center;justify-content:space-between;
+    padding:0 24px;
+    flex:0 0 auto;
+  }
+  .tb-left{display:flex;align-items:center;gap:12px;min-width:0;}
+  .back-btn{
+    width:24px;height:24px;display:flex;align-items:center;justify-content:center;
+    border-radius:8px;color:var(--muted);
+  }
+  .back-btn svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
+  .back-btn:hover{color:var(--text);background:#f4f5f7;}
+  .tb-title{
+    font-family:var(--font-head);
+    font-weight:700;
+    font-size:24px;line-height:36px;
+    letter-spacing:-.2px;
+    white-space:nowrap;
+  }
+  .tb-right{display:flex;align-items:center;gap:16px;}
+  .tb-actions{display:flex;align-items:center;gap:16px;}
+  .tb-actions[hidden]{display:none;}
+
+  /* Buttons */
+  .btn{
+    height:44px;
+    padding:0 20px;
+    border-radius:var(--radius-ctrl);
+    display:inline-flex;align-items:center;justify-content:center;gap:8px;
+    font-family:var(--font-body);
+    font-weight:600;font-size:13px;line-height:18px;
+    white-space:nowrap;
+    transition:background .12s,color .12s,border-color .12s;
+  }
+  .btn-primary{background:var(--green);color:#fff;}
+  .btn-primary:hover{background:var(--green-hover);}
+  .btn-primary:active{background:var(--green-active);}
+  .btn-secondary{background:#fff;color:var(--text);border:1px solid var(--border);}
+  .btn-secondary:hover{background:#f7f8fa;}
+  .btn-danger{background:var(--red);color:#fff;}
+  .btn-danger:hover{background:var(--red-hover);}
+  .btn .ico{width:16px;height:16px;flex:0 0 16px;}
+  .btn .ico svg{width:16px;height:16px;display:block;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
+
+  /* ============================================================
+     Section bar (Мелкий ремонт + Добавить тариф + switch)
+     ============================================================ */
+  .sectionbar{
+    height:76px;
+    background:var(--card);
+    border-radius:var(--radius-card);
+    box-shadow:none;
+    display:flex;align-items:center;justify-content:space-between;
+    padding:0 24px;
+    flex:0 0 auto;
+  }
+  .sb-title{
+    font-family:var(--font-head);
+    font-weight:700;font-size:18px;line-height:28px;
+    letter-spacing:-.1px;
+  }
+  .sb-right{display:flex;align-items:center;gap:24px;}
+  .sb-right[hidden]{display:none;}
+  .add-tariff{
+    height:44px;padding:0 20px;
+    border-radius:var(--radius-ctrl);
+    border:1px solid var(--border);background:#fff;color:var(--text);
+    display:inline-flex;align-items:center;gap:8px;
+    font-weight:600;font-size:13px;
+  }
+  .add-tariff:hover{background:#f7f8fa;}
+  .add-tariff .ico{width:16px;height:16px;}
+  .add-tariff .ico svg{width:16px;height:16px;stroke:var(--text);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
+
+  /* Switch */
+  .switch{display:inline-flex;align-items:center;gap:8px;cursor:pointer;user-select:none;}
+  .switch .track{
+    width:44px;height:24px;border-radius:999px;background:#C5C5CE;
+    position:relative;transition:background .16s;flex:0 0 44px;
+  }
+  .switch .thumb{
+    position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;
+    background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2);transition:left .16s;
+  }
+  .switch .lbl{font-size:13px;line-height:18px;color:var(--text);white-space:nowrap;}
+  .switch.on .track{background:var(--green);}
+  .switch.on .thumb{left:22px;}
+
+  /* ============================================================
+     Toolbar (Выбрано N ячеек + 4 icon buttons)
+     ============================================================ */
+  .toolbar{
+    height:68px;
+    background:var(--card);
+    border-radius:var(--radius-card);
+    box-shadow:none;
+    display:flex;align-items:center;justify-content:space-between;
+    padding:0 24px;
+    flex:0 0 auto;
+    overflow:visible;
+  }
+  .toolbar[hidden]{display:none;}
+  .sel-count{font-size:13px;line-height:18px;color:var(--text-2);}
+  .actions{display:flex;align-items:center;gap:8px;overflow:visible;}
+
+  .icon-btn{
+    position:relative;
+    width:36px;height:36px;
+    border-radius:var(--radius-ctrl);
+    background:#fff;
+    border:1px solid var(--border);
+    display:flex;align-items:center;justify-content:center;
+    transition:background .12s,border-color .12s;
+  }
+  .icon-btn svg{width:16px;height:16px;stroke:var(--text);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
+  .icon-btn:hover{background:#f7f8fa;}
+  .icon-btn:disabled{
+    background:var(--disabled);
+    border-color:var(--border);
+    cursor:not-allowed;
+  }
+  .icon-btn:disabled svg{stroke:var(--muted);}
+
+  /* Tooltip (on a hoverable wrapper so it works even when the button is disabled) */
+  .tip-wrap{position:relative;display:inline-flex;}
+  .tip-wrap::after{
+    content:attr(data-tip);
+    position:absolute;
+    bottom:calc(100% + 8px);
+    left:50%;
+    transform:translateX(-50%) translateY(4px);
+    background:#0D0C24;color:#fff;
+    font-size:12px;line-height:16px;font-weight:500;
+    padding:6px 10px;border-radius:8px;
+    white-space:pre-line;text-align:left;
+    opacity:0;pointer-events:none;
+    transition:opacity .12s,transform .12s;
+    z-index:60;
+    box-shadow:0 6px 20px rgba(13,12,36,.22);
+  }
+  .tip-wrap::before{
+    content:"";
+    position:absolute;
+    bottom:calc(100% + 2px);
+    left:50%;transform:translateX(-50%) translateY(4px);
+    border:6px solid transparent;border-top-color:#0D0C24;
+    opacity:0;pointer-events:none;transition:opacity .12s,transform .12s;
+    z-index:60;
+  }
+  .tip-wrap:hover::after,.tip-wrap:focus-within::after,
+  .tip-wrap:hover::before,.tip-wrap:focus-within::before{
+    opacity:1;transform:translateX(-50%) translateY(0);
+  }
+
+  /* ============================================================
+     Grid / cards
+     ============================================================ */
+  .grid{
+    flex:1 1 auto;
+    min-height:0;
+    display:flex;gap:16px;align-items:flex-start;
+    overflow:auto;
+    padding-bottom:8px;
+  }
+
+  .dcol{
+    background:var(--card);
+    border-radius:var(--radius-card);
+    box-shadow:var(--shadow-card);
+    padding:24px;
+    flex:0 0 auto;
+    position:relative;
+    transition:width .18s ease, box-shadow .18s ease;
+  }
+  .dcol.tariff:hover{box-shadow:var(--shadow-card-hover);}
+
+  .card-head{height:70px;}
+  .card-divider{height:1px;background:var(--border-light);margin-top:16px;}
+  .card-body{margin-top:15px;}
+
+  /* Task card */
+  .task-title{font-weight:600;font-size:15px;line-height:22px;color:var(--text);height:22px;}
+  .search-wrap{margin-top:12px;}
+  .search{
+    position:relative;
+    height:36px;width:100%;
+    border:1px solid var(--border);border-radius:var(--radius-ctrl);
+    background:#fff;
+    display:flex;align-items:center;
+    padding:0 12px;
+    transition:border-color .12s;
+  }
+  .search:focus-within{border-color:var(--green);}
+  .search.is-focused{border-color:var(--green);}
+  .search input{
+    border:0;outline:none;background:transparent;width:100%;
+    font-size:13px;line-height:18px;color:var(--text);
+    padding-right:20px;
+  }
+  .search input::placeholder{color:var(--muted);}
+  .search .search-clear{
+    position:absolute;right:8px;top:50%;transform:translateY(-50%);
+    width:20px;height:20px;border-radius:50%;
+    display:flex;align-items:center;justify-content:center;
+    color:var(--muted);background:transparent;cursor:pointer;
+    transition:background .12s,color .12s;
+  }
+  .search .search-clear:hover{color:var(--text);background:rgba(13,12,36,.06);}
+  .search .search-clear[hidden]{display:none;}
+  .search .search-clear svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
+  .row.row-hidden{display:none!important;}
+
+  /* City header select — tag / chip style */
+  .select{
+    height:36px;width:100%;
+    border:1px solid var(--border);border-radius:12px;
+    background:#fff;display:flex;align-items:center;
+    padding:0 8px 0 6px;cursor:pointer;gap:6px;
+    transition:border-color .12s,box-shadow .12s;overflow:hidden;
+  }
+  .select:hover{border-color:#C2C5CF;}
+  .select .sel-tags{
+    flex:1 1 auto;min-width:0;
+    display:flex;align-items:center;gap:6px;
+    overflow-x:auto;overflow-y:hidden;
+    scrollbar-width:none;-ms-overflow-style:none;
+  }
+  .select .sel-tags::-webkit-scrollbar{display:none;}
+  .select .sel-placeholder{font-size:13px;line-height:18px;color:var(--muted);white-space:nowrap;padding-left:4px;}
+  .city-tag{
+    flex:0 0 auto;display:inline-flex;align-items:center;gap:4px;
+    height:26px;padding:0 6px 0 10px;border-radius:8px;
+    background:#F2F2F6;color:var(--text);
+    font-size:13px;line-height:18px;white-space:nowrap;
+  }
+  .city-tag .tag-x{
+    width:16px;height:16px;flex:0 0 16px;
+    display:inline-flex;align-items:center;justify-content:center;
+    border:0;background:transparent;padding:0;margin:0;cursor:pointer;
+    color:#9292A2;border-radius:4px;transition:background .12s,color .12s;
+  }
+  .city-tag .tag-x:hover{color:var(--text);background:rgba(13,12,36,.06);}
+  .city-tag .tag-x svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
+  .select .sel-right{flex:0 0 auto;display:flex;align-items:center;padding-left:4px;background:#fff;}
+  .select .sel-right svg{width:16px;height:16px;stroke:var(--muted);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
+  .green-dot{width:16px;height:16px;display:flex;align-items:center;justify-content:center;}
+  .green-dot i{width:14px;height:14px;border-radius:50%;background:var(--green);display:flex;align-items:center;justify-content:center;}
+  .green-dot i svg{width:9px;height:9px;stroke:#fff;stroke-width:2.6;fill:none;}
+  .green-count{min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--green);color:#fff;font-size:11px;line-height:1;font-weight:600;display:inline-flex;align-items:center;justify-content:center;margin-left:6px;vertical-align:middle;}
+
+  /* Faint delete-tariff cross (top-right, on hover) */
+  .tariff-del{
+    position:absolute;top:6px;right:6px;
+    width:24px;height:24px;border-radius:50%;
+    display:flex;align-items:center;justify-content:center;
+    color:var(--muted);
+    background:rgba(255,255,255,.92);
+    opacity:0;
+    transform:scale(.9);
+    transition:opacity .14s,transform .14s,color .12s,background .12s;
+    z-index:6;
+  }
+  .tariff-del svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+  .dcol.tariff:hover .tariff-del{opacity:.5;transform:scale(1);}
+  .tariff-del:hover{opacity:1!important;color:var(--red);background:#fff;transform:scale(1.05);}
+
+  .sublabels{display:flex;margin-top:16px;gap:12px;}
+  .sublabel{
+    font-size:13px;line-height:18px;color:var(--text);
+    display:flex;align-items:center;gap:6px;white-space:nowrap;
+  }
+  .sublabel .mini{width:16px;height:16px;display:flex;align-items:center;justify-content:center;color:#B0B0BE;cursor:pointer;flex:0 0 16px;}
+  .sublabel .mini svg{width:16px;height:16px;stroke:#B0B0BE;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;}
+  .sublabel .mini:hover svg{stroke:#8E8E9E;}
+  .sublabel .lbl-txt{cursor:pointer;}
+
+  /* Body */
+  .card-body-rows{display:flex;flex-direction:column;gap:12px;}
+  .subcol{display:flex;flex-direction:column;gap:12px;}
+  .city-body{display:flex;gap:12px;}
+
+  .row{height:36px;display:flex;align-items:center;}
+  .task-row{width:218px;font-size:13px;line-height:18px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+
+  .cell-slot{display:flex;align-items:center;height:36px;gap:4px;}
+
+  /* Checkbox */
+  .chk{
+    width:18px;height:18px;flex:0 0 18px;border-radius:4px;
+    border:2px solid var(--border);background:#fff;cursor:pointer;
+    display:flex;align-items:center;justify-content:center;
+    transition:background .1s,border-color .1s;
+    position:relative;
+  }
+  .chk svg{width:11px;height:11px;stroke:#fff;fill:none;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;opacity:0;}
+  .chk.checked{background:var(--green);border-color:var(--green);}
+  .chk.checked svg{opacity:1;}
+  .chk.indet{background:var(--green);border-color:var(--green);}
+  .chk.indet svg{opacity:0;}
+  .chk.indet::after{content:"";position:absolute;width:9px;height:2px;border-radius:1px;background:#fff;}
+  body:not(.mass-edit-on) .chk{display:none;}
+
+  /* Cell input */
+  .cell{
+    height:36px;
+    border:1px solid var(--border);border-radius:var(--radius-ctrl);
+    background:#fff;
+    font-size:13px;line-height:18px;color:var(--text);
+    padding:0 12px;width:100%;
+    outline:none;
+    transition:border-color .12s,box-shadow .12s,background .12s;
+  }
+  .cell::placeholder{color:var(--muted);}
+  .cell:focus{border-color:var(--green);}
+
+  /* subcolumn widths: one shift vs two shifts */
+  .dcol.tariff.one .subcol{width:146px;}
+  .dcol.tariff.two .subcol{width:80px;}
+  body.mass-edit-on .dcol.tariff.two .subcol{width:102px;}
+
+  /* header sub-labels aligned exactly to their own column */
+  .dcol.tariff.one .sublabel{width:146px;flex:0 0 auto;}
+  .dcol.tariff.two .sublabel{width:80px;flex:0 0 auto;}
+  body.mass-edit-on .dcol.tariff.two .sublabel{width:102px;}
+
+  /* Card widths */
+  .dcol.task{width:266px;}
+  .dcol.tariff.one{width:194px;}
+  .dcol.tariff.two{width:220px;}
+  body.mass-edit-on .dcol.tariff.two{width:264px;}
+
+  /* ============================================================
+     Saved (read-only) view — «Тарифы «Диагностика»»
+     ============================================================ */
+  body.view-mode .dcol{box-shadow:none;}
+  body.view-mode .view-grid .dcol.tariff{cursor:default;}
+  body.view-mode .view-grid .dcol.tariff:hover{box-shadow:none;}
+  body.view-mode .grid{overflow:auto;}
+  body.view-mode .view-grid .dcol.task{width:360px;}
+  body.view-mode .view-grid .dcol.tariff.one{width:250px;}
+  body.view-mode .view-grid .dcol.tariff.two{width:300px;}
+  body.view-mode .view-grid .dcol.tariff .city-body{gap:16px;}
+  body.view-mode .view-grid .dcol.tariff .subcol{width:auto;flex:1 1 0;min-width:0;}
+  body.view-mode .view-grid .dcol.tariff .subcol{gap:0;}
+  body.view-mode .view-grid .dcol.task .card-body-rows{gap:0;}
+  body.view-mode .view-grid .row{height:40px;border-bottom:1px dotted var(--border);}
+  body.view-mode .view-grid .task-row{width:100%;}
+  body.view-mode .view-grid .cell-ro{flex:1 1 auto;min-width:0;font-size:13px;line-height:18px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  /* read-only header */
+  body.view-mode .view-head{position:relative;}
+  body.view-mode .view-title{position:absolute;top:0;left:0;right:0;font-weight:700;font-size:15px;line-height:22px;color:var(--text);}
+  body.view-mode .view-sublabels{position:absolute;left:0;right:0;bottom:0;margin-top:0;display:flex;gap:16px;}
+  body.view-mode .view-sublabels .sublabel{width:auto;flex:1 1 0;min-width:0;color:var(--muted);font-weight:400;gap:0;}
+  body.view-mode .view-grid .dcol.tariff .view-sublabels .sublabel{width:auto;flex:1 1 0;min-width:0;color:var(--muted);font-weight:400;gap:0;}
+
+  /* ============================================================
+     City multi-select dropdown
+     ============================================================ */
+  .city-menu{
+    position:fixed;z-index:250;
+    background:#fff;border:1px solid var(--border);border-radius:12px;
+    box-shadow:0 12px 32px rgba(13,12,36,.18);
+    padding:6px;min-width:200px;max-height:320px;overflow:auto;
+  }
+  .city-menu[hidden]{display:none;}
+  .city-opt{
+    display:flex;align-items:center;gap:10px;
+    padding:9px 10px;border-radius:8px;
+    font-size:13px;line-height:18px;color:var(--text);
+    cursor:pointer;user-select:none;
+  }
+  .city-opt:hover{background:#f4f5f7;}
+  .city-opt.disabled{opacity:.4;cursor:not-allowed;}
+  .city-opt.disabled:hover{background:transparent;}
+  .city-opt .box{
+    width:18px;height:18px;flex:0 0 18px;border-radius:4px;
+    border:2px solid var(--border);background:#fff;
+    display:flex;align-items:center;justify-content:center;
+  }
+  .city-opt.on .box{background:var(--green);border-color:var(--green);}
+  .city-opt .box svg{width:11px;height:11px;stroke:#fff;fill:none;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;opacity:0;}
+  .city-opt.on .box svg{opacity:1;}
+  .city-opt .opt-name{flex:1 1 auto;}
+  .city-opt .opt-note{color:var(--muted);font-size:11px;}
+
+  /* ============================================================
+     Modal
+     ============================================================ */
+  .modal-overlay{
+    position:fixed;inset:0;background:rgba(13,12,36,.42);
+    display:flex;align-items:center;justify-content:center;
+    z-index:200;opacity:0;pointer-events:none;transition:opacity .16s;
+  }
+  .modal-overlay.open{opacity:1;pointer-events:auto;}
+  .modal{
+    width:420px;max-width:calc(100vw - 40px);
+    background:#fff;border-radius:16px;
+    box-shadow:0 24px 60px rgba(13,12,36,.28);
+    padding:24px;
+    transform:translateY(8px) scale(.98);
+    transition:transform .16s;
+  }
+  .modal-overlay.open .modal{transform:translateY(0) scale(1);}
+  .modal h3{font-family:var(--font-head);font-size:18px;line-height:28px;font-weight:700;margin-bottom:8px;letter-spacing:-.1px;}
+  .modal p.desc{font-size:13px;line-height:18px;color:var(--text);margin-bottom:20px;}
+  .modal-field{position:relative;margin-bottom:24px;}
+  .modal-field input{
+    width:100%;height:44px;border:1px solid var(--border);border-radius:var(--radius-ctrl);
+    padding:0 40px 0 14px;font-size:14px;color:var(--text);outline:none;
+  }
+  .modal-field input:focus{border-color:var(--green);box-shadow:0 0 0 3px rgba(47,194,93,.14);}
+  .modal-field .suffix{position:absolute;right:14px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:14px;pointer-events:none;}
+  .modal-actions{display:flex;justify-content:flex-start;gap:12px;}
+  .modal-actions .btn{height:44px;}
+
+  .modal .warn-ico{width:44px;height:44px;border-radius:50%;background:#FDECEC;display:flex;align-items:center;justify-content:center;margin-bottom:16px;}
+  .modal .warn-ico svg{width:24px;height:24px;stroke:var(--red);fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;}
+
+  /* Toast (top-right) */
+  .toast{
+    position:fixed;top:24px;right:24px;
+    background:#14132A;color:#fff;
+    border-radius:14px;
+    padding:18px 20px;
+    box-shadow:0 18px 44px rgba(13,12,36,.38);
+    display:flex;align-items:center;gap:16px;
+    max-width:440px;
+    opacity:0;pointer-events:none;
+    transform:translateX(24px);
+    transition:opacity .2s ease,transform .2s ease;
+    z-index:300;
+  }
+  .toast.show{opacity:1;pointer-events:auto;transform:translateX(0);}
+  .toast-ico{width:34px;height:34px;border-radius:50%;background:var(--green);display:flex;align-items:center;justify-content:center;flex:0 0 34px;}
+  .toast-ico svg{width:19px;height:19px;stroke:#fff;fill:none;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;}
+  .toast-text{font-size:15px;line-height:22px;font-weight:500;flex:1 1 auto;}
+  .toast-sep{width:1px;align-self:stretch;background:rgba(255,255,255,.18);flex:0 0 1px;margin:2px 2px;}
+  .toast-close{width:24px;height:24px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;flex:0 0 24px;transition:background .12s;}
+  .toast-close:hover{background:#e9e9ef;}
+  .toast-close svg{width:12px;height:12px;stroke:#0D0C24;fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;}
+</style>
+</head>
+<body>
+
+<div class="frame">
+  <!-- ============ SIDEBAR ============ -->
+  <aside class="sidebar">
+    <div style="display:flex;flex-direction:column;gap:8px;">
+      <div class="side-card side-main">
+        <div class="side-inner">
+          <div class="logo"><span class="lg-p">СИТИ</span><span class="lg-g">ДРАЙВ</span></div>
+          <nav class="nav">
+            <div class="nav-item">
+              <svg viewBox="0 0 24 24"><path d="M5 16l1.5-4.5A3 3 0 0 1 9.4 9.5h5.2a3 3 0 0 1 2.9 2L19 16"/><path d="M4 16h16v3.5H4z"/><circle cx="7.5" cy="19.5" r="1.3"/><circle cx="16.5" cy="19.5" r="1.3"/></svg>
+              <span>Автомобили</span>
+            </div>
+            <div class="nav-item">
+              <svg viewBox="0 0 24 24"><path d="M12 4l8 4-8 4-8-4 8-4z"/><path d="M4 12l8 4 8-4"/><path d="M4 16l8 4 8-4"/></svg>
+              <span>Каталог моделей</span>
+            </div>
+            <div class="nav-item">
+              <svg viewBox="0 0 24 24"><rect x="5" y="3.5" width="14" height="17" rx="2"/><path d="M8.5 8h7M8.5 12h7M8.5 16h4"/></svg>
+              <span>Задачи</span>
+            </div>
+            <div class="nav-item">
+              <svg viewBox="0 0 24 24"><circle cx="9" cy="8.5" r="2.6"/><path d="M4 19c0-2.8 2.2-4.6 5-4.6s5 1.8 5 4.6"/><circle cx="16.5" cy="9.5" r="2.1"/><path d="M15.5 14.6c2.4.2 4.5 1.8 4.5 4.4"/></svg>
+              <span>Исполнители</span>
+            </div>
+            <div class="nav-item">
+              <svg viewBox="0 0 24 24"><path d="M9 8l-3.5 4L9 16"/><path d="M15 8l3.5 4L15 16"/></svg>
+              <span>Телеметрия</span>
+            </div>
+            <div class="nav-item active">
+              <svg viewBox="0 0 24 24"><path d="M14.7 6.3a3.6 3.6 0 0 0-4.9 4.6l-5 5 1.6 1.6 5-5a3.6 3.6 0 0 0 4.6-4.9l-2 2-1.7-1.7 2-2z"/></svg>
+              <span>Конструктор задач</span>
+            </div>
+            <div class="nav-item">
+              <svg viewBox="0 0 24 24"><path d="M12 4v10"/><path d="M8.5 10.5L12 14l3.5-3.5"/><path d="M5 15v3.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V15"/></svg>
+              <span>Загрузки</span>
+            </div>
+            <div class="nav-item">
+              <svg viewBox="0 0 24 24"><path d="M3.5 12s3.2-6 8.5-6 8.5 6 8.5 6-3.2 6-8.5 6-8.5-6-8.5-6z"/><circle cx="12" cy="12" r="2.6"/></svg>
+              <span>Окно модератора</span>
+            </div>
+          </nav>
+        </div>
+      </div>
+      <div class="side-card side-collapse">
+        <svg viewBox="0 0 24 24"><path d="M14 8l-4 4 4 4"/></svg>
+        <span>Свернуть меню</span>
+      </div>
+    </div>
+
+    <div class="side-card side-user">
+      <span class="u-name">Сверюков (дизайнер продукта) Д.И.</span>
+      <svg viewBox="0 0 24 24"><path d="M14 4h4.5A1.5 1.5 0 0 1 20 5.5v13A1.5 1.5 0 0 1 18.5 20H14"/><path d="M9 8l4 4-4 4"/><path d="M13 12H4"/></svg>
+    </div>
+  </aside>
+
+  <!-- ============ MAIN ============ -->
+  <main class="main">
+    <!-- Header -->
+    <header class="topbar">
+      <div class="tb-left">
+        <button class="back-btn" aria-label="Назад">
+          <svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg>
+        </button>
+        <div class="tb-title" id="pageTitle">Редактировать тарифы</div>
+      </div>
+      <div class="tb-right">
+        <div class="tb-actions" id="editActions">
+          <button class="btn btn-primary" id="saveBtn">Сохранить</button>
+          <button class="btn btn-secondary" id="cancelBtn">Отменить</button>
+        </div>
+        <div class="tb-actions" id="viewActions" hidden>
+          <button class="btn btn-secondary" id="editBtn">Редактировать</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Section bar -->
+    <section class="sectionbar">
+      <div class="sb-title">Мелкий ремонт</div>
+      <div class="sb-right" id="sbRight">
+        <button class="add-tariff" id="addTariffBtn">
+          <span class="ico"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span>
+          Добавить тариф
+        </button>
+        <label class="switch" id="massSwitch">
+          <span class="track"><span class="thumb"></span></span>
+          <span class="lbl">Массовое редактирование</span>
+        </label>
+      </div>
+    </section>
+
+    <!-- Toolbar -->
+    <div class="toolbar" id="toolbar" hidden>
+      <span class="sel-count" id="selCount">Выбрано 0 ячеек</span>
+      <div class="actions">
+        <span class="tip-wrap" id="tipPrice" data-tip="Ввести цену"><button class="icon-btn" id="btnPrice" disabled>
+          <svg viewBox="0 0 24 24"><path d="M4 20l4-1 10-10a2 2 0 0 0 0-2.8l-.2-.2a2 2 0 0 0-2.8 0L5 16l-1 4z"/><path d="M13.5 6.5l4 4"/></svg>
+        </button></span>
+        <span class="tip-wrap" id="tipCopy" data-tip="Копировать"><button class="icon-btn" id="btnCopy" disabled>
+          <svg viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5V6A1.5 1.5 0 0 0 14 4.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5"/></svg>
+        </button></span>
+        <span class="tip-wrap" id="tipPaste" data-tip="Вставить"><button class="icon-btn" id="btnPaste" disabled>
+          <svg viewBox="0 0 24 24"><rect x="6" y="5" width="12" height="15" rx="2"/><path d="M9 5V4.2A1.2 1.2 0 0 1 10.2 3h3.6A1.2 1.2 0 0 1 15 4.2V5"/><path d="M9 11h6M9 15h6"/></svg>
+        </button></span>
+        <span class="tip-wrap" id="tipClear" data-tip="Очистить ячейки"><button class="icon-btn" id="btnClear" disabled>
+          <svg viewBox="0 0 24 24"><path d="M5 7h14"/><path d="M9.5 7V5.2A1.2 1.2 0 0 1 10.7 4h2.6a1.2 1.2 0 0 1 1.2 1.2V7"/><path d="M7 7l.9 12.1A1.6 1.6 0 0 0 9.5 20.5h5a1.6 1.6 0 0 0 1.6-1.4L17 7"/><path d="M10.5 11v6M13.5 11v6"/></svg>
+        </button></span>
+      </div>
+    </div>
+
+    <!-- Grid -->
+    <div class="grid" id="grid"></div>
+  </main>
+</div>
+
+<!-- City dropdown -->
+<div class="city-menu" id="cityMenu" hidden></div>
+
+<!-- ============ Price modal ============ -->
+<div class="modal-overlay" id="priceModal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="priceTitle">
+    <h3 id="priceTitle">Ввести цену</h3>
+    <p class="desc" id="priceDesc">Введите цену — она применится ко всем выбранным ячейкам.</p>
+    <div class="modal-field">
+      <input type="text" id="priceInput" inputmode="numeric" placeholder="Введите цену" autocomplete="off">
+      <span class="suffix">₽</span>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-primary" id="priceApply">Применить</button>
+      <button class="btn btn-secondary" data-close="priceModal">Отменить</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ Clear modal ============ -->
+<div class="modal-overlay" id="clearModal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="clearTitle">
+    <h3 id="clearTitle">Очистить ячейки</h3>
+    <p class="desc" id="clearDesc">Точно хотите очистить выбранные ячейки? Значения будут удалены без возможности отмены.</p>
+    <div class="modal-actions">
+      <button class="btn btn-danger" id="clearApply">Очистить</button>
+      <button class="btn btn-secondary" data-close="clearModal">Отменить</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ Generic confirm modal (delete shift / tariff) ============ -->
+<div class="modal-overlay" id="confirmModal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+    <h3 id="confirmTitle">Удалить?</h3>
+    <p class="desc" id="confirmDesc"></p>
+    <div class="modal-actions">
+      <button class="btn btn-danger" id="confirmOk">Удалить</button>
+      <button class="btn btn-secondary" data-close="confirmModal">Отменить</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast">
+  <span class="toast-ico"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></svg></span>
+  <span class="toast-text" id="toastText"></span>
+  <span class="toast-sep"></span>
+  <button class="toast-close" id="toastClose" aria-label="Закрыть"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg></button>
+</div>
+
+<script>
+/* ============================================================
+   Data — 72 задачи из minor-repair-grouped.csv (+ цены)
+   ============================================================ */
+const TASKS = [
+  "Замена лампочки ДХО",
+  "Замена лампочки ближнего света",
+  "Замена лампочки габаритов",
+  "Замена лампочки поворотников",
+  "Замена лампочки стопа",
+  "Замена лампочки дальнего",
+  "Замена лампочки подсветки номера",
+  "Замена лампочки ПТФ",
+  "Ремонт освещения в салоне",
+  "Ремонт автозапуска",
+  "Зачистка АКБ",
+  "Сброс клемм АКБ",
+  "Закрепить провода",
+  "Установка АКБ",
+  "Ремонт клемм",
+  "Установка метки",
+  "Ремонт кнопки",
+  "Корректность крепления блока",
+  "Ремонт мультимедиа",
+  "Замена предохранителей регулировки сидений",
+  "Ремонт крепления АКБ",
+  "Замена фишки",
+  "Замена кнопки",
+  "Ремонт кнопок в салоне",
+  "Замена реле, пробки",
+  "Ремонт клаксона",
+  "Установка блока",
+  "Исправить кузовное повреждение",
+  "Ремонт команд на закрытие",
+  "Ремонт открытия капота",
+  "Ремонт команд на открытие",
+  "Ремонт закрытия багажника",
+  "Ремонт замка капота",
+  "Открытые двери (когда закрыты)",
+  "Закрепить рамку ГРЗ",
+  "Ремонт открытия лючка",
+  "Починить открытие багажника",
+  "Ремонт дверей",
+  "Установка пробки бензобака",
+  "Заменить рамку ГРЗ",
+  "Прикрепить лючок бензобака",
+  "Демонтаж замка капота",
+  "Установка ковров",
+  "Ремонт потолочных ручек",
+  "Ремонт стеклоподъёмников",
+  "Ремонт держателя телефона",
+  "Ремонт элементов салона",
+  "Ремонт козырьков",
+  "Ремонт регулировки сидений",
+  "Ремонт подушки",
+  "Ремонт бардачка",
+  "Ремонт подогрева сидений",
+  "Ремонт регулировки зеркал",
+  "Ремонт климата",
+  "Откачка тех. жидкостей",
+  "Долив охлаждающей жидкости",
+  "Долив масла",
+  "Долив тормозной жидкости",
+  "Проверка уровня масла (БМВ) — долив масла",
+  "Ремонт работы омывайки",
+  "Подкачка колёс",
+  "Устранить ошибку ДДШ",
+  "Ремонт пространства под авто",
+  "Ремонт селектора КПП",
+  "Замена свечей, катушек",
+  "Ремонт крепления бустера",
+  "Ремонт трапеции дворников",
+  "Установка дворников",
+  "Замена дворников",
+  "Установка времени",
+  "Сброс уведомления по ТО",
+  "Мелкий ремонт"
+];
+
+const MSK_PRICES = [
+  "90","90","90","90","90","90","90","90","135","45","90","90","90","270","135","180","180","270","45","45","90","135","135","90","180","225","360","45","45","45","45","45","180","90","90","90","135","225","45","90","90","315","45","45","45","90","90","90","135","135","135","135","135","45","45","45","45","45","45","90","45","45","135","90","360","90","360","90","90","45","45","180"
+];
+const SPB_PRICES = [
+  "81","81","81","81","81","81","81","81","122","41","81","81","81","243","122","162","162","243","41","41","81","122","122","81","162","203","324","41","41","41","41","41","162","81","81","81","122","203","41","81","81","284","41","41","41","81","81","81","122","122","122","122","122","41","41","41","41","41","41","81","41","41","122","81","324","81","324","81","81","41","41","162"
+];
+
+const N = TASKS.length;
+
+const CITIES = ['Москва','Санкт-Петербург','Сочи','Нижний Новгород','Екатеринбург','Краснодар'];
+const SHIFT_LABEL = { day:'Дневная', eve:'Вечерняя', day24:'Сутки' };
+
+function fmt(v){ v=(v||'').toString().trim(); return v ? v + ' ₽' : ''; }
+
+/* Tariffs: each column = tariff with a (multi)city select + shift columns */
+let tariffs = [
+  { id:'t1', cities:['Москва'],             shifts:['day','eve'] },
+  { id:'t2', cities:['Санкт-Петербург'],    shifts:['day24'] },
+  { id:'t3', cities:['Сочи','Нижний Новгород','Краснодар'], shifts:['day24'] }
+];
+let nextTid = 4;
+
+// prices[tid][shift] = Array(N)
+const prices = {
+  t1: { day: MSK_PRICES.map(fmt), eve: Array(N).fill('') },
+  t2: { day24: SPB_PRICES.map(fmt) },
+  t3: { day24: Array(N).fill('') }
+};
+
+/* ============================================================
+   State
+   ============================================================ */
+let massEdit = false;
+let renderMode = 'edit';       // 'edit' | 'view' (read-only saved screen)
+const selected = new Set();   // key: `tid|shift|row`
+let clipboard = null;         // {type:'value', value} | {type:'column', values:[]}
+let searchQuery = '';         // live filter by task name
+
+/* ============================================================
+   Element refs
+   ============================================================ */
+const grid        = document.getElementById('grid');
+const toolbarEl   = document.getElementById('toolbar');
+const selCountEl  = document.getElementById('selCount');
+const btnPrice    = document.getElementById('btnPrice');
+const btnCopy     = document.getElementById('btnCopy');
+const btnPaste    = document.getElementById('btnPaste');
+const btnClear    = document.getElementById('btnClear');
+const tipPrice    = document.getElementById('tipPrice');
+const tipCopy     = document.getElementById('tipCopy');
+const tipPaste    = document.getElementById('tipPaste');
+const tipClear    = document.getElementById('tipClear');
+const massSwitch  = document.getElementById('massSwitch');
+const cityMenu    = document.getElementById('cityMenu');
+const confirmTitle= document.getElementById('confirmTitle');
+const confirmDesc = document.getElementById('confirmDesc');
+const confirmOk   = document.getElementById('confirmOk');
+
+/* ============================================================
+   Icons / helpers
+   ============================================================ */
+const ICON = {
+  chevron:'<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>',
+  trashMini:'<svg viewBox="0 0 24 24"><path d="M5 7h14"/><path d="M9.5 7V5.5A1 1 0 0 1 10.5 4.5h3A1 1 0 0 1 14.5 5.5V7"/><path d="M7 7l.8 12A1.4 1.4 0 0 0 9.2 20.4h5.6A1.4 1.4 0 0 0 16.2 19L17 7"/></svg>',
+  plusMini:'<svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg>',
+  closeMini:'<svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg>',
+  checkGreen:'<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></svg>'
+};
+
+function el(html){ const t=document.createElement('template'); t.innerHTML=html.trim(); return t.content.firstElementChild; }
+function escapeHtml(s){ return String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+function escapeAttr(s){ return escapeHtml(s); }
+function greenDotHtml(){ return '<span class="green-dot"><i>'+ICON.checkGreen+'</i></span>'; }
+function countBadgeHtml(n){ return '<span class="green-count">'+n+'</span>'; }
+
+function key(tid,shift,row){ return tid+'|'+shift+'|'+row; }
+function parseKey(k){ const i=k.indexOf('|'); const j=k.indexOf('|',i+1); return { tid:k.slice(0,i), shift:k.slice(i+1,j), row:Number(k.slice(j+1)) }; }
+function norm(v){ return (v||'').replace(/\s+/g,' ').trim(); }
+
+function colCount(tid,shift){ let c=0; for(let r=0;r<N;r++) if(selected.has(key(tid,shift,r))) c++; return c; }
+function colFull(tid,shift){ return colCount(tid,shift)===N; }
+function clearColumnSelection(tid,shift){ for(let r=0;r<N;r++) selected.delete(key(tid,shift,r)); }
+function pruneSelection(){
+  const valid = new Set();
+  tariffs.forEach(t=>t.shifts.forEach(s=>{ for(let r=0;r<N;r++) valid.add(key(t.id,s,r)); }));
+  for(const k of [...selected]) if(!valid.has(k)) selected.delete(k);
+}
+
+function selectedList(){ return [...selected].map(parseKey); }
+function selectedValues(){ return selectedList().map(s=>norm(prices[s.tid][s.shift][s.row])); }
+function singleColOfSelection(){ const s=selectedList(); if(!s.length) return null; const f=s[0]; return s.every(x=>x.tid===f.tid && x.shift===f.shift) ? {tid:f.tid,shift:f.shift} : null; }
+function isFullColumn(){ const c=singleColOfSelection(); return !!c && colCount(c.tid,c.shift)===N; }
+function allSameValue(){ const v=selectedValues(); return v.length>0 && v.every(x=>x===v[0]); }
+function hasMultiDistinct(){ return new Set(selectedValues()).size>1; }
+
+function citiesLabel(t){ return t.cities.length===0 ? 'Выберите город' : t.cities.join(', '); }
+function citySelectInner(t){
+  let inner;
+  if(t.cities.length===0){
+    inner = '<span class="sel-placeholder">Выберите город</span>';
+  } else {
+    inner = t.cities.map(c=>`<span class="city-tag" data-city="${escapeAttr(c)}">${escapeHtml(c)}<button class="tag-x" type="button" data-remove-city="${escapeAttr(c)}" aria-label="Убрать ${escapeAttr(c)}" title="Убрать">${ICON.closeMini}</button></span>`).join('');
+  }
+  return `<div class="sel-tags">${inner}</div><span class="sel-right">${ICON.chevron}</span>`;
+}
+function ensurePrices(t){ if(!prices[t.id]) prices[t.id]={}; t.shifts.forEach(s=>{ if(!prices[t.id][s]) prices[t.id][s]=Array(N).fill(''); }); }
+function pluralCells(n){ const a=n%10,b=n%100; if(a===1&&b!==11) return 'ячейка'; if(a>=2&&a<=4&&(b<10||b>=20)) return 'ячейки'; return 'ячеек'; }
+
+/* ============================================================
+   Build grid
+   ============================================================ */
+function buildTaskCard(){
+  const rows = TASKS.map((t,i)=>`<div class="row" data-row="${i}"><div class="task-row" title="${escapeAttr(t)}">${escapeHtml(t)}</div></div>`).join('');
+  return el(`
+    <div class="dcol task">
+      <div class="card-head">
+        <div class="task-title">Задача</div>
+        <div class="search-wrap"><div class="search"><input id="taskSearch" type="text" placeholder="Поиск" autocomplete="off"><button class="search-clear" id="taskSearchClear" type="button" aria-label="Очистить поиск" title="Очистить" hidden>${ICON.closeMini}</button></div></div>
+      </div>
+      <div class="card-divider"></div>
+      <div class="card-body"><div class="card-body-rows">${rows}</div></div>
+    </div>`);
+}
+
+function subLabelHtml(t,s){
+  if(massEdit){
+    const cnt = colCount(t.id,s);
+    const checked = cnt===N, indet = cnt>0 && cnt<N;
+    return `<div class="sublabel">
+      <span class="chk head-chk ${checked?'checked':''} ${indet?'indet':''}" data-headchk="${t.id}" data-shift="${s}">${ICON.checkGreen}</span>
+      <span class="lbl-txt" data-colselect="${t.id}|${s}" title="Выбрать весь столбец">${SHIFT_LABEL[s]}</span>
+    </div>`;
+  }
+  const action = s==='day24'
+    ? `<span class="mini" data-plus="${t.id}" data-shift="${s}" title="Разделить на Дневную и Вечернюю">${ICON.plusMini}</span>`
+    : `<span class="mini" data-trash="${t.id}" data-shift="${s}" title="Удалить смену">${ICON.trashMini}</span>`;
+  return `<div class="sublabel"><span class="lbl-txt" data-colselect="${t.id}|${s}">${SHIFT_LABEL[s]}</span>${action}</div>`;
+}
+
+function buildTariffCard(t){
+  ensurePrices(t);
+  const cls = t.shifts.length>=2 ? 'two' : 'one';
+  const head = t.shifts.map(s=>subLabelHtml(t,s)).join('');
+  const body = t.shifts.map(s=>{
+    const rows = TASKS.map((_,r)=>{
+      const on = selected.has(key(t.id,s,r));
+      const val = prices[t.id][s][r] || '';
+      return `<div class="row" data-row="${r}"><div class="cell-slot">
+        <span class="chk cell-chk ${on?'checked':''}" data-tid="${t.id}" data-shift="${s}" data-row="${r}">${ICON.checkGreen}</span>
+        <input class="cell" data-tid="${t.id}" data-shift="${s}" data-row="${r}" type="text" value="${escapeAttr(val)}">
+      </div></div>`;
+    }).join('');
+    return `<div class="subcol">${rows}</div>`;
+  }).join('');
+  return el(`
+    <div class="dcol tariff ${cls}" data-tid="${t.id}">
+      <button class="tariff-del" data-del-tariff="${t.id}" title="Удалить тариф" aria-label="Удалить тариф">${ICON.closeMini}</button>
+      <div class="card-head">
+        <div class="select" data-select="${t.id}">${citySelectInner(t)}</div>
+        <div class="sublabels">${head}</div>
+      </div>
+      <div class="card-divider"></div>
+      <div class="card-body"><div class="city-body">${body}</div></div>
+    </div>`);
+}
+
+function buildViewTariffCard(t){
+  ensurePrices(t);
+  const cls = t.shifts.length>=2 ? 'two' : 'one';
+  const title = t.cities.length ? t.cities.join(', ') : '—';
+  const sub = t.shifts.map(s=>`<div class="sublabel view-sub">${SHIFT_LABEL[s]}</div>`).join('');
+  const body = t.shifts.map(s=>{
+    const rows = TASKS.map((_,r)=>{
+      const raw = (prices[t.id][s][r] || '').trim();
+      const val = raw ? raw : '0 ₽';
+      return `<div class="row" data-row="${r}"><div class="cell-ro">${escapeHtml(val)}</div></div>`;
+    }).join('');
+    return `<div class="subcol">${rows}</div>`;
+  }).join('');
+  return el(`
+    <div class="dcol tariff view ${cls}" data-tid="${t.id}">
+      <div class="card-head view-head">
+        <div class="view-title" title="${escapeAttr(title)}">${escapeHtml(title)}</div>
+        <div class="sublabels view-sublabels">${sub}</div>
+      </div>
+      <div class="card-divider"></div>
+      <div class="card-body"><div class="city-body">${body}</div></div>
+    </div>`);
+}
+
+function buildGrid(){
+  pruneSelection();
+  grid.innerHTML='';
+  grid.classList.toggle('view-grid', renderMode==='view');
+  grid.appendChild(buildTaskCard());
+  tariffs.forEach(t=>grid.appendChild(renderMode==='view' ? buildViewTariffCard(t) : buildTariffCard(t)));
+  bindGrid();
+  refresh();
+}
+
+/* ============================================================
+   Render / state sync
+   ============================================================ */
+function refresh(){
+  document.body.classList.toggle('mass-edit-on', massEdit);
+  toolbarEl.hidden = !massEdit;
+
+  const cnt = {};
+  tariffs.forEach(t=>t.shifts.forEach(s=>{ cnt[t.id+'|'+s]=colCount(t.id,s); }));
+
+  grid.querySelectorAll('input.cell').forEach(inp=>{
+    const tid=inp.dataset.tid, s=inp.dataset.shift, r=Number(inp.dataset.row);
+    if(document.activeElement!==inp) inp.value = (prices[tid] && prices[tid][s] ? prices[tid][s][r] : '') || '';
+  });
+  grid.querySelectorAll('.cell-chk').forEach(chk=>{
+    const tid=chk.dataset.tid, s=chk.dataset.shift, r=Number(chk.dataset.row);
+    chk.classList.toggle('checked', selected.has(key(tid,s,r)));
+  });
+  grid.querySelectorAll('[data-headchk]').forEach(h=>{
+    const c = cnt[h.dataset.headchk+'|'+h.dataset.shift] || 0;
+    h.classList.toggle('checked', c===N);
+    h.classList.toggle('indet', c>0 && c<N);
+  });
+
+  const n = selected.size;
+  selCountEl.textContent = 'Выбрано ' + n + ' ' + pluralCells(n);
+  updateButtons();
+}
+
+function updateButtons(){
+  const nothing = selected.size===0;
+
+  btnPrice.disabled = nothing;
+
+  const canCopy = !nothing && (allSameValue() || isFullColumn());
+  btnCopy.disabled = !canCopy;
+
+  let canPaste = false;
+  if(clipboard && !nothing){
+    if(clipboard.type==='value') canPaste = true;
+    else if(clipboard.type==='column') canPaste = isFullColumn();
+  }
+  btnPaste.disabled = !canPaste;
+
+  btnClear.disabled = nothing;
+
+  tipPrice.dataset.tip = 'Ввести цену';
+  tipCopy.dataset.tip = (!nothing && hasMultiDistinct() && !isFullColumn())
+    ? 'Копировать\nНельзя: выбраны разные значения'
+    : 'Копировать';
+  tipPaste.dataset.tip = clipboard ? 'Вставить' : 'Вставить\nСначала скопируйте ячейки';
+  tipClear.dataset.tip = 'Очистить ячейки';
+}
+
+/* ============================================================
+   Events: bind (run after every rebuild)
+   ============================================================ */
+function applySearch(){
+  const qq = searchQuery.trim().toLowerCase().replace(/ё/g,'е');
+  grid.querySelectorAll('.row[data-row]').forEach(rowEl=>{
+    const idx = Number(rowEl.dataset.row);
+    const name = (TASKS[idx]||'').toLowerCase().replace(/ё/g,'е');
+    rowEl.classList.toggle('row-hidden', qq.length>0 && !name.includes(qq));
+  });
+}
+function bindGrid(){
+  // cell checkbox
+  grid.querySelectorAll('.cell-chk').forEach(chk=>{
+    chk.addEventListener('click', e=>{
+      e.preventDefault();
+      if(!massEdit) return;
+      toggleCell(chk.dataset.tid, chk.dataset.shift, Number(chk.dataset.row));
+    });
+  });
+  // cell input editing
+  grid.querySelectorAll('input.cell').forEach(inp=>{
+    inp.addEventListener('input', ()=>{
+      prices[inp.dataset.tid][inp.dataset.shift][Number(inp.dataset.row)] = inp.value;
+      updateButtons();
+    });
+  });
+  // header checkbox -> whole column
+  grid.querySelectorAll('[data-headchk]').forEach(h=>{
+    h.addEventListener('click', e=>{
+      e.preventDefault();
+      if(!massEdit) return;
+      toggleColumn(h.dataset.headchk, h.dataset.shift);
+    });
+  });
+  // label click -> whole column (mass edit only)
+  grid.querySelectorAll('.lbl-txt[data-colselect]').forEach(l=>{
+    l.addEventListener('click', ()=>{
+      if(!massEdit) return;
+      const [tid,shift] = l.dataset.colselect.split('|');
+      toggleColumn(tid, shift);
+    });
+  });
+  // plus -> split Сутки into Дневная + Вечерняя
+  grid.querySelectorAll('[data-plus]').forEach(p=>{
+    p.addEventListener('click', e=>{ e.stopPropagation(); splitShift(p.dataset.plus, p.dataset.shift); });
+  });
+  // trash -> delete shift (confirm)
+  grid.querySelectorAll('[data-trash]').forEach(t=>{
+    t.addEventListener('click', e=>{ e.stopPropagation(); askDeleteShift(t.dataset.trash, t.dataset.shift); });
+  });
+  // delete tariff (faint cross)
+  grid.querySelectorAll('[data-del-tariff]').forEach(b=>{
+    b.addEventListener('click', e=>{ e.stopPropagation(); askDeleteTariff(b.dataset.delTariff); });
+  });
+  // open city menu (or remove a tag via its ×)
+  grid.querySelectorAll('.select[data-select]').forEach(sel=>{
+    sel.addEventListener('click', e=>{
+      e.stopPropagation();
+      const rm = e.target.closest('[data-remove-city]');
+      if(rm){ removeCity(sel.dataset.select, rm.dataset.removeCity); return; }
+      openCityMenu(sel.dataset.select, sel);
+    });
+  });
+  // task search: live filter by task name + clear (×)
+  const searchInput = grid.querySelector('#taskSearch');
+  const searchClear = grid.querySelector('#taskSearchClear');
+  if(searchInput){
+    searchInput.value = searchQuery;
+    const searchBox = searchInput.closest('.search');
+    searchInput.addEventListener('focus', ()=>searchBox.classList.add('is-focused'));
+    searchInput.addEventListener('blur',  ()=>searchBox.classList.remove('is-focused'));
+    searchBox.addEventListener('click', ()=>{ searchBox.classList.add('is-focused'); searchInput.focus(); });
+    const syncSearch = ()=>{
+      searchQuery = searchInput.value;
+      if(searchClear) searchClear.hidden = searchQuery.length===0;
+      applySearch();
+    };
+    searchInput.addEventListener('input', syncSearch);
+    if(searchClear){
+      searchClear.hidden = searchQuery.length===0;
+      searchClear.addEventListener('click', e=>{
+        e.stopPropagation();
+        searchInput.value=''; searchQuery=''; searchClear.hidden=true; applySearch(); searchInput.focus();
+      });
+    }
+    applySearch();
+  }
+}
+
+/* ============================================================
+   Selection ops
+   ============================================================ */
+function toggleCell(tid,shift,row){
+  const k = key(tid,shift,row);
+  if(selected.has(k)) selected.delete(k); else selected.add(k);
+  refresh();
+}
+function toggleColumn(tid,shift){
+  const allSel = colFull(tid,shift);
+  for(let r=0;r<N;r++){
+    if(allSel) selected.delete(key(tid,shift,r));
+    else selected.add(key(tid,shift,r));
+  }
+  refresh();
+}
+
+/* ============================================================
+   Structure ops: add tariff / split / delete
+   ============================================================ */
+function addTariff(){
+  const id = 't' + (nextTid++);
+  tariffs.push({ id, cities:[], shifts:['day24'] });
+  prices[id] = { day24: Array(N).fill('') };
+  closeCityMenu();
+  buildGrid();
+  grid.scrollLeft = grid.scrollWidth;
+  toast('Тариф добавлен — выберите город');
+}
+
+function splitShift(tid, shift){
+  if(shift!=='day24') return;
+  const t = tariffs.find(x=>x.id===tid); if(!t) return;
+  const idx = t.shifts.indexOf('day24'); if(idx<0) return;
+  // значения из «Суток» копируем и в «Дневную», и в «Вечернюю»
+  const srcVals = (prices[tid] && prices[tid]['day24']) ? prices[tid]['day24'].slice() : Array(N).fill('');
+  t.shifts.splice(idx, 1, 'day', 'eve');   // replace with two shifts
+  prices[tid] = { day: srcVals.slice(), eve: srcVals.slice() };
+  clearColumnSelection(tid,'day24');
+  clearColumnSelection(tid,'day');
+  clearColumnSelection(tid,'eve');
+  buildGrid();
+  toast('Добавлены смены «Дневная» и «Вечерняя»');
+}
+
+function doDeleteShift(tid, shift){
+  const t = tariffs.find(x=>x.id===tid); if(!t) return;
+  t.shifts = t.shifts.filter(s=>s!==shift);
+  if(prices[tid]) delete prices[tid][shift];
+  // если осталась одна смена (Дневная или Вечерняя) — она снова становится «Сутки» с плюсом,
+  // сохраняя значения, которые были в оставшемся столбце
+  if(t.shifts.length===1 && (t.shifts[0]==='day' || t.shifts[0]==='eve')){
+    const rest = t.shifts[0];
+    const restVals = (prices[tid] && prices[tid][rest]) ? prices[tid][rest].slice() : Array(N).fill('');
+    t.shifts = ['day24'];
+    prices[tid] = { day24: restVals };
+  } else if(t.shifts.length===0){
+    t.shifts = ['day24'];
+    prices[tid] = { day24: Array(N).fill('') };
+  }
+  buildGrid();
+  toast('Смена «'+SHIFT_LABEL[shift]+'» удалена');
+}
+
+function doDeleteTariff(tid){
+  const t = tariffs.find(x=>x.id===tid); if(!t) return;
+  tariffs = tariffs.filter(x=>x.id!==tid);
+  for(const k of [...selected]) if(parseKey(k).tid===tid) selected.delete(k);
+  delete prices[tid];
+  closeCityMenu();
+  buildGrid();
+  toast('Тариф удалён');
+}
+
+/* ============================================================
+   Confirm modal (generic)
+   ============================================================ */
+let confirmCb = null;
+function askDeleteShift(tid, shift){
+  const t = tariffs.find(x=>x.id===tid); if(!t) return;
+  openConfirm(
+    'Удалить смену?',
+    'Смена «'+SHIFT_LABEL[shift]+'» тарифа «'+citiesLabel(t)+'» будет удалена вместе со значениями. Это действие нельзя отменить.',
+    'Удалить',
+    ()=>doDeleteShift(tid, shift)
+  );
+}
+function askDeleteTariff(tid){
+  const t = tariffs.find(x=>x.id===tid); if(!t) return;
+  openConfirm(
+    'Удалить тариф?',
+    'Тариф «'+citiesLabel(t)+'» будет удалён целиком вместе со всеми сменами и значениями. Это действие нельзя отменить.',
+    'Удалить',
+    ()=>doDeleteTariff(tid)
+  );
+}
+function openConfirm(title, desc, okText, cb){
+  confirmTitle.textContent = title;
+  confirmDesc.textContent = desc;
+  confirmOk.textContent = okText;
+  confirmCb = cb;
+  openModal('confirmModal');
+}
+confirmOk.addEventListener('click', ()=>{
+  const cb = confirmCb;
+  closeModal('confirmModal');
+  confirmCb = null;
+  if(cb) cb();
+});
+
+/* ============================================================
+   City multi-select dropdown
+   ============================================================ */
+let menuOpenTid = null;
+
+function usedElsewhere(city, tid){ return tariffs.some(t=>t.id!==tid && t.cities.includes(city)); }
+
+function openCityMenu(tid, anchor){
+  if(menuOpenTid===tid){ closeCityMenu(); return; }
+  menuOpenTid = tid;
+  renderCityMenu(tid);
+  const r = anchor.getBoundingClientRect();
+  const w = Math.max(r.width, 224);
+  cityMenu.hidden = false;
+  cityMenu.style.width = w + 'px';
+  let left = r.left;
+  if(left + w > window.innerWidth - 8) left = window.innerWidth - 8 - w;
+  cityMenu.style.left = Math.max(8, left) + 'px';
+  let top = r.bottom + 6;
+  cityMenu.style.top = top + 'px';
+}
+function closeCityMenu(){ menuOpenTid = null; cityMenu.hidden = true; cityMenu.innerHTML = ''; }
+
+function renderCityMenu(tid){
+  const t = tariffs.find(x=>x.id===tid);
+  if(!t){ closeCityMenu(); return; }
+  cityMenu.innerHTML = CITIES.map(city=>{
+    const on = t.cities.includes(city);
+    const dis = usedElsewhere(city, tid);
+    return `<div class="city-opt ${on?'on':''} ${dis?'disabled':''}" data-city="${escapeAttr(city)}">
+      <span class="box">${ICON.checkGreen}</span>
+      <span class="opt-name">${escapeHtml(city)}</span>
+      ${dis ? '<span class="opt-note">занято</span>' : ''}
+    </div>`;
+  }).join('');
+  cityMenu.querySelectorAll('.city-opt').forEach(opt=>{
+    opt.addEventListener('click', (e)=>{
+      e.stopPropagation();
+      if(opt.classList.contains('disabled')) return;
+      toggleCity(tid, opt.dataset.city);
+    });
+  });
+}
+
+function toggleCity(tid, city){
+  const t = tariffs.find(x=>x.id===tid); if(!t) return;
+  const i = t.cities.indexOf(city);
+  if(i>=0) t.cities.splice(i,1); else t.cities.push(city);
+  updateSelectLabel(tid);
+  renderCityMenu(tid);   // refresh checkmarks + disabled states
+}
+
+function updateSelectLabel(tid){
+  const t = tariffs.find(x=>x.id===tid); if(!t) return;
+  const sel = grid.querySelector('.select[data-select="'+tid+'"]'); if(!sel) return;
+  sel.innerHTML = citySelectInner(t);
+}
+function removeCity(tid, city){
+  const t = tariffs.find(x=>x.id===tid); if(!t) return;
+  const i = t.cities.indexOf(city); if(i<0) return;
+  t.cities.splice(i,1);
+  updateSelectLabel(tid);
+  if(menuOpenTid===tid) renderCityMenu(tid);
+}
+
+/* close menu on outside click / scroll / resize */
+document.addEventListener('click', e=>{ if(!cityMenu.contains(e.target) && !e.target.closest('.select')) closeCityMenu(); });
+document.addEventListener('click', e=>{ if(!e.target.closest('.dcol.task .search')) document.querySelectorAll('.search.is-focused').forEach(el=>el.classList.remove('is-focused')); });
+grid.addEventListener('scroll', closeCityMenu, true);
+window.addEventListener('resize', closeCityMenu);
+
+/* ============================================================
+   Mass edit switch
+   ============================================================ */
+massSwitch.addEventListener('click', ()=>{
+  massEdit = !massEdit;
+  massSwitch.classList.toggle('on', massEdit);
+  if(!massEdit) selected.clear();
+  closeCityMenu();
+  buildGrid();
+});
+
+/* ============================================================
+   Modals (generic open/close)
+   ============================================================ */
+function openModal(id){ document.getElementById(id).classList.add('open'); }
+function closeModal(id){ document.getElementById(id).classList.remove('open'); }
+
+document.querySelectorAll('[data-close]').forEach(b=>{
+  b.addEventListener('click', ()=>closeModal(b.dataset.close));
+});
+document.querySelectorAll('.modal-overlay').forEach(ov=>{
+  ov.addEventListener('click', e=>{ if(e.target===ov) ov.classList.remove('open'); });
+});
+document.addEventListener('keydown', e=>{
+  if(e.key==='Escape'){
+    document.querySelectorAll('.modal-overlay.open').forEach(o=>o.classList.remove('open'));
+    closeCityMenu();
+  }
+});
+
+/* ============================================================
+   Button 1 — Ввести цену
+   ============================================================ */
+btnPrice.addEventListener('click', ()=>{
+  const n = selected.size;
+  if(n===0) return;
+  const priceDesc = document.getElementById('priceDesc');
+  priceDesc.textContent = n===1
+    ? 'Введите цену — она применится к выбранной ячейке.'
+    : 'Введите цену один раз — она применится ко всем выбранным ячейкам ('+n+' '+pluralCells(n)+').';
+  const priceInput = document.getElementById('priceInput');
+  priceInput.value = '';
+  openModal('priceModal');
+  setTimeout(()=>priceInput.focus(), 50);
+});
+
+document.getElementById('priceInput').addEventListener('keydown', e=>{ if(e.key==='Enter') document.getElementById('priceApply').click(); });
+
+document.getElementById('priceApply').addEventListener('click', ()=>{
+  const priceInput = document.getElementById('priceInput');
+  const raw = norm(priceInput.value);
+  if(raw===''){ priceInput.focus(); return; }
+  const clean = raw.replace(/[^\d.,]/g,'').replace(',', '.');
+  if(clean===''){ priceInput.focus(); return; }
+  const num = Number(clean);
+  const pretty = Number.isFinite(num) ? num.toLocaleString('ru-RU') : clean;
+  const finalVal = pretty + ' ₽';
+  const n = selected.size;
+  selectedList().forEach(s=>{ prices[s.tid][s.shift][s.row] = finalVal; });
+  closeModal('priceModal');
+  refresh();
+  toast('Цена '+finalVal+' применена к '+n+' '+pluralCells(n));
+});
+
+/* ============================================================
+   Button 2 — Копировать
+   ============================================================ */
+btnCopy.addEventListener('click', ()=>{
+  if(btnCopy.disabled) return;
+  if(allSameValue()){
+    const s = selectedList()[0];
+    clipboard = { type:'value', value: prices[s.tid][s.shift][s.row] };
+    toast('Скопировано значение: ' + (clipboard.value || '—'));
+  } else if(isFullColumn()){
+    const c = singleColOfSelection();
+    clipboard = { type:'column', values: prices[c.tid][c.shift].slice() };
+    toast('Скопирован столбец «'+SHIFT_LABEL[c.shift]+'» ('+N+' значений)');
+  }
+  selected.clear();
+  refresh();
+});
+
+/* ============================================================
+   Button 3 — Вставить
+   ============================================================ */
+btnPaste.addEventListener('click', ()=>{
+  if(btnPaste.disabled) return;
+  const targets = selectedList();
+  if(clipboard.type==='value'){
+    targets.forEach(s=>{ prices[s.tid][s.shift][s.row] = clipboard.value; });
+    toast('Вставлено в '+targets.length+' '+pluralCells(targets.length));
+  } else if(clipboard.type==='column'){
+    const c = singleColOfSelection();
+    targets.forEach(s=>{ prices[c.tid][c.shift][s.row] = clipboard.values[s.row]; });
+    toast('Столбец вставлен ('+targets.length+' значений)');
+  }
+  selected.clear();
+  refresh();
+});
+
+/* ============================================================
+   Button 4 — Очистить ячейки
+   ============================================================ */
+btnClear.addEventListener('click', ()=>{
+  const n = selected.size;
+  if(n===0) return;
+  const clearDesc = document.getElementById('clearDesc');
+  clearDesc.textContent = n===1
+    ? 'Точно хотите очистить выбранную ячейку? Значение будет удалено без возможности отмены.'
+    : 'Точно хотите очистить выбранные ячейки ('+n+' '+pluralCells(n)+')? Значения будут удалены без возможности отмены.';
+  openModal('clearModal');
+});
+
+document.getElementById('clearApply').addEventListener('click', ()=>{
+  const n = selected.size;
+  selectedList().forEach(s=>{ prices[s.tid][s.shift][s.row] = ''; });
+  closeModal('clearModal');
+  refresh();
+  toast('Очищено '+n+' '+pluralCells(n));
+});
+
+/* ============================================================
+   Add tariff button
+   ============================================================ */
+document.getElementById('addTariffBtn').addEventListener('click', addTariff);
+
+/* ============================================================
+   Сохранить -> read-only экран ; Редактировать -> назад к правке
+   ============================================================ */
+function enterViewMode(){
+  renderMode = 'view';
+  massEdit = false;
+  document.body.classList.remove('mass-edit-on');
+  document.body.classList.add('view-mode');
+  selected.clear();
+  closeCityMenu();
+  document.getElementById('pageTitle').textContent = 'Тарифы «Диагностика»';
+  document.getElementById('editActions').hidden = true;
+  document.getElementById('viewActions').hidden = false;
+  document.getElementById('sbRight').hidden = true;
+  buildGrid();
+  grid.scrollTop = 0;
+}
+function enterEditMode(){
+  renderMode = 'edit';
+  document.body.classList.remove('view-mode');
+  document.getElementById('pageTitle').textContent = 'Редактировать тарифы';
+  document.getElementById('editActions').hidden = false;
+  document.getElementById('viewActions').hidden = true;
+  document.getElementById('sbRight').hidden = false;
+  massEdit = false;
+  massSwitch.classList.remove('on');
+  selected.clear();
+  buildGrid();
+  grid.scrollTop = 0;
+}
+document.getElementById('saveBtn').addEventListener('click', enterViewMode);
+document.getElementById('cancelBtn').addEventListener('click', enterViewMode);
+document.getElementById('editBtn').addEventListener('click', enterEditMode);
+
+/* ============================================================
+   Toast
+   ============================================================ */
+let toastTimer = null;
+const toastEl = document.getElementById('toast');
+const toastText = document.getElementById('toastText');
+function toast(msg){
+  toastText.textContent = msg;
+  toastEl.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>toastEl.classList.remove('show'), 3600);
+}
+document.getElementById('toastClose').addEventListener('click', ()=>{ toastEl.classList.remove('show'); clearTimeout(toastTimer); });
+
+/* ============================================================
+   Init
+   ============================================================ */
+buildGrid();
+</script>
+</body>
+</html>
